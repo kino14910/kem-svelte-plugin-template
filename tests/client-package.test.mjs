@@ -27,6 +27,20 @@ async function listClientFiles(dir) {
   return files
 }
 
+test('declares a valid market category and searchable tags', () => {
+  const categories = new Set([
+    'media', 'productivity', 'development', 'system', 'network',
+    'customization', 'integration', 'game', 'other',
+  ])
+  assert.ok(categories.has(manifest.kem.category), `Invalid category: ${manifest.kem.category}`)
+  assert.ok(Array.isArray(manifest.kem.tags) && manifest.kem.tags.length > 0)
+  assert.ok(manifest.kem.tags.length <= 20)
+  for (const tag of manifest.kem.tags) {
+    assert.ok(tag.length <= 32, `Tag too long: ${tag}`)
+    assert.match(tag, /^[a-z0-9]+(?:-[a-z0-9]+)*$/, `Invalid tag: ${tag}`)
+  }
+})
+
 test('declares a native ESM client package with namespaced settings', async () => {
   assert.equal(manifest.type, 'module')
   assert.equal(manifest.kem.apiVersion, 1)

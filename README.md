@@ -57,6 +57,7 @@ Host 只监听 `kem.client.root`；`dist/` 变化后窗口按新哈希重新挂�
 }
 ```
 
+- `kem.category` 必须取 KEM 固定分类之一（模板为 `development`），缺失时迁移为 `other`；`kem.tags` 是小写 kebab-case 自由标签，最多 20 个、单个最长 32 字符。分类与标签都参与市场搜索（如 `@category:"media" lyrics`），列表默认只展示分类。
 - `kem.client.root` 相对包根目录，是**仅供客户端发布**的目录；`kem.client.entry` 相对该目录，以 `./` 开头，实际指向包内的 `dist/client.js`。
 - `kem.host` 相对包根目录且必填，必须留在客户端发布目录之外。
 - `kem.client.requires` 声明前置窗口模块（插件 ID，不是 npm 包名或 Cordis 服务名）；`inject` 声明 `apply(ctx)` 需要的 Cordis 服务。
@@ -108,6 +109,6 @@ pnpm scaffold ../my-plugin my-plugin
 cd ../my-plugin && pnpm install --frozen-lockfile
 ```
 
-脚手架只复制源码、构建配置和测试，不复制 Git、依赖或产物；会把包名、`kem.id`、设置键前缀和 README 中的示例 ID 一并替换。目标目录必须不存在。
+脚手架只复制源码、构建配置和测试，不复制 Git、依赖或产物；会把包名、`kem.id`、设置键前缀和 README 中的示例 ID 一并替换。`kem.category` 与 `kem.tags` 原样继承模板，发布前按实际插件调整。目标目录必须不存在。
 
-为发布调整 `kem.title`、`kem.description`、`kem.client.label` 与作者字段，移除 `private: true`，将包发布到目标 registry，再把包名和精确版本加入 KEM 市场索引。`prepack` 会重新构建；`.tgz` 包含 `dist/`、`host.mjs`、`package.json` 和 README，不包含源码与测试。
+为发布调整 `kem.title`、`kem.description`、`kem.client.label`、`kem.category`、`kem.tags` 与作者字段，移除 `private: true`，将包发布到目标 registry，再把包名和精确版本加入 KEM 市场索引。`prepack` 会重新构建；`.tgz` 包含 `dist/`、`host.mjs`、`package.json` 和 README，不包含源码与测试。
