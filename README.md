@@ -1,32 +1,37 @@
 # KEM 客户端插件模板 · 示例计数器
 
-这是一个面向支持**原生 ESM 客户端模块**的 KEM API v1 插件模板，使用 Svelte 5、TypeScript 和 Vite。客户端与 KEM Renderer 共用同一个 Cordis 树、同一份 Svelte 运行时和同一个 document，不需要 iframe 或跨帧消息。旧的 IIFE / CommonJS 客户端加载器不适用。
+面向支持**原生 ESM 客户端模块**的 KEM API v1 插件模板，使用 Svelte 5、TypeScript 和 Vite。客户端与 KEM Renderer 共用同一个 Cordis 树、同一份 Svelte 运行时和同一个 document，不需要 iframe 或跨帧消息。
 
 | 贡献 | 位置 | 说明 |
 | --- | --- | --- |
-| 导航页 | `src/ExamplePage.svelte` | 显示计数和 Host revision |
+| 导航页 | `src/ExamplePage.svelte` | 计数、步长设置和 Host revision |
 | 底栏 | `src/ExampleFooter.svelte` | 常驻主界面底部，跨导航切换保持挂载 |
+| 托盘与浮窗 | `src/client.ts` | 托盘菜单加/减/重置，浮窗同步当前计数 |
 | 客户端服务 | `src/client.ts` | `ctx.provide('exampleCounter', …)`，供其他插件 `inject` |
-| 托盘菜单 | `src/tray-menu.ts` | Vite 总是把菜单数据拆成一个相对导入的 chunk，由 `src/client.ts` 注册 |
-| 共享状态 | `src/example-store.ts` | 页面、底栏、服务与托盘共同使用一个 store |
-| Host 模块 | `host.mjs` | 纯界面插件可保留此空的 Cordis 默认导出 |
+| 插件设置 | `package.json` 的 `kem.configuration` + `src/sdk/settings.ts` | 步长写入 `settings.json`，生效值随快照下发 |
+| 共享状态 | `src/example-store.ts` | 导航页、底栏和桌面菜单共用同一个 store |
+| 清单读取 | `src/manifest.ts` | 从 `package.json` 读取 ID、标签与设置键前缀 |
+| Host 模块 | `host.mjs` | 纯界面插件保留空的 Cordis 默认导出 |
 
-## 创建和开发
+导航页、底栏与托盘共享 `example-store` 这一个 chunk，因此三处显示的计数实时一致。Vite 通过 `codeSplitting.groups` 强制该模块单独成块，不要合并回入口。
 
-使用 Node.js 24 或更新版本和 `package.json` 指定的 pnpm 版本。克隆或复制模板后，可直接修改它，或从源码目录运行脚手架：
+## 开发
+
+使用 Node.js 22 或更新版本和 `package.json` 指定的 pnpm 版本：
 
 ```sh
-pnpm scaffold ../my-counter
-cd ../my-counter
 pnpm install --frozen-lockfile
-pnpm run check
-pnpm test
-pnpm pack
+pnpm dev
 ```
 
-`pnpm scaffold <新目录> [插件 ID]` 只复制源码、构建配置和测试，不复制 Git、依赖或产物。目标目录必须不存在。插件 ID 默认取目录名，同时用作初始 npm 包名；ID 必须以小写字母开头，后续只允许小写字母、数字和连字符，最长 64 个字符。示例直接从清单读取导航项 ID、标签和底栏 ID。改作自己的插件时，修改包名、版本、作者、描述以及 `kem.title`、`kem.description`、`kem.client.label`，再替换示例组件和服务。
+`pnpm dev` 以 watch 模式重建 `dist/`。让 KEM 直连本目录即可在每次重建后自动重挂客户端插件：
 
-`pnpm dev` 以 watch 模式重建 `dist/`，不会自动把改动加载到 KEM。`pnpm pack` 执行 `prepack`（重新构建和检查），在当前目录生成 `.tgz`。在支持原生 ESM 的 KEM 中通过本地插件导入功能选择该文件。正式发布前再移除 `private: true`，并把包名、精确版本和 registry 加入 KEM 市场索引。
+- 在 KEM 的「设置 → 插件开发」填写本目录并保存，然后点「重载 Host」；或
+- 启动 KEM 前设置 `KEM_DEV_PLUGIN=<本目录>`。
+
+Host 只监听 `kem.client.root`；`dist/` 变化后窗口按新哈希重新挂载，不需要再导入 `.tgz`。修改 `host.mjs` 或 `package.json` 后仍需「重载 Host」。
+
+不走直连时，用 `pnpm pack` 打出 `.tgz`，在 KEM 中通过「插件 → 导入本地插件」导入。
 
 ## 清单与构建契约
 
@@ -37,35 +42,72 @@ pnpm pack
   "kem": {
     "id": "example-counter",
     "apiVersion": 1,
-    "host": "./host.mjs",
+    "title": "计数器",
+    "description": "演示客户端插件能力",
     "client": {
       "root": "./dist",
       "entry": "./client.js",
       "label": "计数器"
+    },
+    "host": "./host.mjs",
+    "configuration": {
+      "example-counter.step": { "type": "number", "default": 1, "minimum": 1, "maximum": 10 }
     }
   }
 }
 ```
 
-- `kem.client.root` 相对于 npm 包根目录，是**仅供客户端发布**的目录。`kem.client.entry` 相对于该目录，以 `./` 开头，以 `.js` 或 `.mjs` 结尾；这里实际指向包内的 `dist/client.js`，所以不要写成 `./dist/client.js`。
-- `kem.host` 仍相对于 npm 包根目录，必填。将 Host 模块、服务端依赖和私有文件留在客户端根目录之外。
-- 如果客户端依赖其他客户端插件，可声明 `kem.client.requires`（例如 `["media-library"]`）。这里填写的是插件 ID，不是 npm 包名或 Cordis 服务名。此示例不需要它。`inject` 仍用于声明 `apply(ctx)` 所需的 Cordis 服务，例如 `['navRail', 'surfaces']`。
-- 客户端入口必须是原生 ESM，默认导出 Cordis 插件。`dist/client.js` 使用 `./chunks/tray-menu-<hash>.js` 这一相对导入；打包时保留整个 `dist/` 目录及其结构。其他相对模块和运行时资产也应留在客户端根目录内，不能引用 Host、源码或包根目录外的文件。
-- `svelte`、`svelte/internal/client`、`svelte/internal/disclose-version`、`svelte/store`、`svelte/reactivity` 是 KEM 共享运行时的裸导入。Vite 将它们保留为 external，由 KEM 解析；不要把另一份 Svelte 打进产物，也不要依赖 `KEM_PLATFORM` 或 `require()`。未使用的 external 不会出现在产物里；其他浏览器依赖应打包进客户端产物。
-- Vite 直接生成 `dist/`，组件 CSS 由 Svelte 注入。构建会清空 `dist/`，不要手工把源文件放在那里。`pnpm pack` 包含 `dist/`、独立的 `host.mjs`、`package.json` 和 README，不包含源码、测试或构建工具。
+- `kem.client.root` 相对包根目录，是**仅供客户端发布**的目录；`kem.client.entry` 相对该目录，以 `./` 开头，实际指向包内的 `dist/client.js`。
+- `kem.host` 相对包根目录且必填，必须留在客户端发布目录之外。
+- `kem.client.requires` 声明前置窗口模块（插件 ID，不是 npm 包名或 Cordis 服务名）；`inject` 声明 `apply(ctx)` 需要的 Cordis 服务。
+- 入口必须是原生 ESM 并默认导出 Cordis 插件。相对导入保留原样，打包时保留整个 `dist/` 目录结构。
+- `svelte`、`svelte/internal/client`、`svelte/internal/disclose-version`、`svelte/store`、`svelte/reactivity` 由 KEM 的 import map 提供，保持 external；其他浏览器依赖必须打包进产物。
+- 组件 CSS 由 Svelte 注入（`css: 'injected'`）。`dist/` 只放 JS 模块；单文件上限 4 MiB，整个客户端目录上限 32 MiB / 1024 项。
+- `vite build` 末尾由 `checkClientOutput` 校验：入口有默认导出、入口静态导入至少一个 chunk、所有裸导入都在共享列表内、单文件不超限。
+
+## 插件设置
+
+在 `kem.configuration` 声明设置项，键必须以 `<插件 id>.` 开头；设置页据此自动生成控件，值存放在 profile 同级的 `settings.json`。
+
+- 读：`readSetting(snapshot, pluginId, settingKey('step'), 1)` 从快照里的 `plugins[].settings` 取生效值（存储值合法时优先，否则用声明的默认值）。
+- 写：`writeSetting(key, value)` 调用 `window.kemDesktop.setPluginSetting`，主进程串行写入后 Host 重读并发布新快照。
+- 卸载插件不会删除它的键；未声明的残留键在读取时被忽略。
+
+## 其他扩展点
+
+| 能力 | 调用 | 说明 |
+| --- | --- | --- |
+| 导航页 | `ctx.navRail.add({ id, label, icon?, placement?, view })` | `placement` 取 `main` 或 `footer` |
+| 运行时面板 | 导航项加 `panelId`，并 `ctx.slots.register(panelId, Panel)` | 需 `inject: ['navRail', 'slots']`；注册返回的撤销函数要用 `ctx.effect` 托管 |
+| 底栏 / 侧栏 | `ctx.surfaces.register('footer' \| 'sidebar', id, component)` | 跨导航页保持挂载 |
+| 桌面资源 | `useDesktop(ctx, onAction)` 后调用 `menu` / `caption` | 托盘与浮窗随 Fiber 回收 |
+
+组件可以直接使用宿主主题变量：`--color-primary-*`、`--color-surface-*`（Skeleton 主题）、`--line`、`--muted`、`--accent`、`--panel-bg`，并用 `light-dark()` 适配明暗模式。若要引入 Tailwind 或 Skeleton 组件，需要自行打包并注入样式；注意 Tailwind 的 preflight 会作用于整个宿主 document。
 
 ## 验收
 
 ```sh
-pnpm run check   # TypeScript 和 Svelte
-pnpm test        # 构建、检查发布路径，再用原生 import() 测试客户端
-pnpm pack        # 生成供 KEM 安装的文件
+pnpm run check   # TypeScript + Svelte
+pnpm test        # 构建 + 校验产物图 + 用真实 Svelte 运行时激活插件
+pnpm pack        # 生成可安装的 .tgz
 ```
 
-`pnpm test` 检查入口的相对导入、Svelte 裸导入、Host 和客户端的默认导出，并用真实的 Svelte 浏览器条件导出和模拟的 Cordis/桌面桥接验证导航页、底栏、服务与托盘注册、共享计数、清理和重新激活。要用同一套测试检查归档本身，可以解包后将 `KEM_PACKAGE_DIR` 指向解包得到的 `package` 目录，再从源码项目运行 `pnpm run test:client`。解包目录应位于源码项目下面，便于 Node 找到测试使用的 Svelte 依赖。
+`pnpm test` 用 `--conditions=browser` 选中真实 Svelte 客户端导出，原生 `import()` 入口并验证：导航项、底栏、`exampleCounter` 服务、托盘菜单与浮窗、卸载后的资源回收，以及重新激活后的状态归零；同时覆盖设置读取的默认值回退与写入委托。
 
 在 KEM 中人工验收：
 
-1. 导入并启用 `.tgz`，打开导航「计数器」，确认页面与底栏显示相同计数及 Host revision。
-2. 从页面、底栏和托盘分别点击「加一」，确认两处显示同步；切换导航再切回，确认计数保留。
-3. 停用插件，确认导航项、底栏与托盘菜单一同消失；重新启用后计数归零。
+1. 启用插件，导航出现「计数器」，页面与底栏显示同一计数，切换导航后底栏保持挂载。
+2. 页面、底栏和托盘分别加减，三处同步；浮窗显示「计数器 · 当前值」。
+3. 修改步长，重开设置页确认值已持久化；重建后生效值不变。
+4. 停用插件，导航项、底栏、托盘菜单和浮窗同时消失；重新启用后计数归零。
+
+## 脚手架与发布
+
+```sh
+pnpm scaffold ../my-plugin my-plugin
+cd ../my-plugin && pnpm install --frozen-lockfile
+```
+
+脚手架只复制源码、构建配置和测试，不复制 Git、依赖或产物；会把包名、`kem.id`、设置键前缀和 README 中的示例 ID 一并替换。目标目录必须不存在。
+
+为发布调整 `kem.title`、`kem.description`、`kem.client.label` 与作者字段，移除 `private: true`，将包发布到目标 registry，再把包名和精确版本加入 KEM 市场索引。`prepack` 会重新构建；`.tgz` 包含 `dist/`、`host.mjs`、`package.json` 和 README，不包含源码与测试。
