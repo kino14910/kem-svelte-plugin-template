@@ -1,15 +1,19 @@
-import { get, writable } from 'svelte/store';
+import { get, writable } from 'svelte/store'
 
-export const count = writable(0);
+export const count = writable(0)
 
-export function increment() {
-  count.update((value) => value + 1);
+export function increment(step = 1) {
+  count.update((value) => value + step)
+}
+
+export function decrement(step = 1) {
+  count.update((value) => value - step)
 }
 
 export function reset() {
-  count.set(0);
+  count.set(0)
 }
 
 export function readCount() {
-  return get(count);
+  return get(count)
 }
