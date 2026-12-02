@@ -8,9 +8,9 @@
 | 底栏 | `src/ExampleFooter.svelte` | 常驻主界面底部，跨导航切换保持挂载 |
 | 托盘与浮窗 | `src/client.ts` | 托盘菜单加/减/重置，浮窗同步当前计数 |
 | 客户端服务 | `src/client.ts` | `ctx.provide('exampleCounter', …)`，供其他插件 `inject` |
-| 插件设置 | `package.json` 的 `kem.configuration` + `src/sdk/settings.ts` | 步长写入 `settings.json`，生效值随快照下发 |
+| 插件设置 | `config.json` + `src/sdk/settings.ts` | 步长写入 `settings.json`，生效值随快照下发 |
 | 共享状态 | `src/example-store.ts` | 导航页、底栏和桌面菜单共用同一个 store |
-| 清单读取 | `src/manifest.ts` | 从 `package.json` 读取 ID、标签与设置键前缀 |
+| 清单读取 | `src/manifest.ts` | 从 `manifest.json` 读取 ID、标签与设置键前缀 |
 | Host 模块 | `host.mjs` | 纯界面插件保留空的 Cordis 默认导出 |
 
 导航页、底栏与托盘共享 `example-store` 这一个 chunk，因此三处显示的计数实时一致。Vite 通过 `codeSplitting.groups` 强制该模块单独成块，不要合并回入口。
@@ -29,38 +29,56 @@ pnpm dev
 - 在 KEM 的「设置 → 插件开发」填写本目录并保存，然后点「重载 Host」；或
 - 启动 KEM 前设置 `KEM_DEV_PLUGIN=<本目录>`。
 
-Host 只监听 `kem.client.root`；`dist/` 变化后窗口按新哈希重新挂载，不需要再导入 `.tgz`。修改 `host.mjs` 或 `package.json` 后仍需「重载 Host」。
+Host 只监听 `manifest.json` 的 `client.root`；`dist/` 变化后窗口按新哈希重新挂载，不需要再导入 `.tgz`。修改 `host.mjs`、`manifest.json` 或 `config.json` 后仍需「重载 Host」。
 
 不走直连时，用 `pnpm pack` 打出 `.tgz`，在 KEM 中通过「插件 → 导入本地插件」导入。
 
 ## 清单与构建契约
 
+`package.json` 只保留标准 npm 字段，并用 `kem` 引用两个静态文档：
+
 ```json
 {
   "type": "module",
-  "files": ["dist/", "host.mjs"],
+  "files": ["dist/", "host.mjs", "manifest.json", "config.json"],
   "kem": {
-    "id": "example-counter",
-    "apiVersion": 1,
-    "title": "计数器",
-    "description": "演示客户端插件能力",
-    "client": {
-      "root": "./dist",
-      "entry": "./client.js",
-      "label": "计数器"
-    },
-    "host": "./host.mjs",
-    "configuration": {
-      "example-counter.step": { "type": "number", "default": 1, "minimum": 1, "maximum": 10 }
-    }
+    "manifest": "./manifest.json",
+    "configuration": "./config.json"
   }
 }
 ```
 
-- `kem.category` 必须取 KEM 固定分类之一（模板为 `development`），缺失时迁移为 `other`；`kem.tags` 是小写 kebab-case 自由标签，最多 20 个、单个最长 32 字符。分类与标签都参与市场搜索（如 `@category:"media" lyrics`），列表默认只展示分类。
-- `kem.client.root` 相对包根目录，是**仅供客户端发布**的目录；`kem.client.entry` 相对该目录，以 `./` 开头，实际指向包内的 `dist/client.js`。
-- `kem.host` 相对包根目录且必填，必须留在客户端发布目录之外。
-- `kem.client.requires` 声明前置窗口模块（插件 ID，不是 npm 包名或 Cordis 服务名）；`inject` 声明 `apply(ctx)` 需要的 Cordis 服务。
+`manifest.json` 描述插件身份与运行时入口：
+
+```json
+{
+  "id": "example-counter",
+  "apiVersion": 1,
+  "host": "./host.mjs",
+  "title": "计数器",
+  "description": "演示客户端插件能力",
+  "category": "development",
+  "tags": ["counter", "svelte", "demo"],
+  "client": {
+    "root": "./dist",
+    "entry": "./client.js",
+    "label": "计数器"
+  }
+}
+```
+
+`config.json` 只声明设置项：
+
+```json
+{
+  "example-counter.step": { "type": "number", "default": 1, "minimum": 1, "maximum": 10 }
+}
+```
+
+- `manifest.json` 的 `category` 必须取 KEM 固定分类之一（模板为 `development`），缺失时迁移为 `other`；`tags` 是小写 kebab-case 自由标签，最多 20 个、单个最长 32 字符。分类与标签都参与市场搜索（如 `@category:"media" lyrics`），列表默认只展示分类。
+- `manifest.json` 的 `client.root` 相对包根目录，是**仅供客户端发布**的目录；`client.entry` 相对该目录，以 `./` 开头，实际指向包内的 `dist/client.js`。
+- `host` 相对包根目录且必填，必须留在客户端发布目录之外。
+- `client.requires` 声明前置窗口模块（插件 ID，不是 npm 包名或 Cordis 服务名）；`inject` 声明 `apply(ctx)` 需要的 Cordis 服务。
 - 入口必须是原生 ESM 并默认导出 Cordis 插件。相对导入保留原样，打包时保留整个 `dist/` 目录结构。
 - `svelte`、`svelte/internal/client`、`svelte/internal/disclose-version`、`svelte/store`、`svelte/reactivity` 由 KEM 的 import map 提供，保持 external；其他浏览器依赖必须打包进产物。
 - 组件 CSS 由 Svelte 注入（`css: 'injected'`）。`dist/` 只放 JS 模块；单文件上限 4 MiB，整个客户端目录上限 32 MiB / 1024 项。
@@ -68,7 +86,7 @@ Host 只监听 `kem.client.root`；`dist/` 变化后窗口按新哈希重新挂�
 
 ## 插件设置
 
-在 `kem.configuration` 声明设置项，键必须以 `<插件 id>.` 开头；设置页据此自动生成控件，值存放在 profile 同级的 `settings.json`。
+在 `config.json` 声明设置项，键必须以 `<插件 id>.` 开头；设置页据此自动生成控件，值存放在 profile 同级的 `settings.json`。
 
 - 读：`readSetting(snapshot, pluginId, settingKey('step'), 1)` 从快照里的 `plugins[].settings` 取生效值（存储值合法时优先，否则用声明的默认值）。
 - 写：`writeSetting(key, value)` 调用 `window.kemDesktop.setPluginSetting`，主进程串行写入后 Host 重读并发布新快照。
@@ -109,6 +127,6 @@ pnpm scaffold ../my-plugin my-plugin
 cd ../my-plugin && pnpm install --frozen-lockfile
 ```
 
-脚手架只复制源码、构建配置和测试，不复制 Git、依赖或产物；会把包名、`kem.id`、设置键前缀和 README 中的示例 ID 一并替换。`kem.category` 与 `kem.tags` 原样继承模板，发布前按实际插件调整。目标目录必须不存在。
+脚手架只复制源码、构建配置、`manifest.json`、`config.json` 和测试，不复制 Git、依赖或产物；会把包名、`manifest.json` 的 `id`、`config.json` 的设置键前缀和 README 中的示例 ID 一并替换。`manifest.json` 的 `category` 与 `tags` 原样继承模板，发布前按实际插件调整。目标目录必须不存在。
 
-为发布调整 `kem.title`、`kem.description`、`kem.client.label`、`kem.category`、`kem.tags` 与作者字段，移除 `private: true`，将包发布到目标 registry，再把包名和精确版本加入 KEM 市场索引。`prepack` 会重新构建；`.tgz` 包含 `dist/`、`host.mjs`、`package.json` 和 README，不包含源码与测试。
+为发布调整 `manifest.json` 的 `title`、`description`、`client.label`、`category`、`tags` 与作者字段，移除 `private: true`，将包发布到目标 registry，再把包名和精确版本加入 KEM 市场索引。`prepack` 会重新构建；`.tgz` 包含 `dist/`、`host.mjs`、`manifest.json`、`config.json`、`package.json` 和 README，不包含源码与测试。
