@@ -13,32 +13,35 @@ if (!/^[a-z][a-z0-9-]{0,63}$/.test(pluginId)) {
 }
 
 const template = fileURLToPath(new URL('../', import.meta.url))
-const manifest = JSON.parse(await readFile(join(template, 'package.json'), 'utf8'))
-const templateId = manifest.kem.id
-const templateName = manifest.name
+const pkg = JSON.parse(await readFile(join(template, 'package.json'), 'utf8'))
+const manifest = JSON.parse(await readFile(join(template, 'manifest.json'), 'utf8'))
+const configuration = JSON.parse(await readFile(join(template, 'config.json'), 'utf8'))
+const templateId = manifest.id
+const templateName = pkg.name
 
 // Refuse to overwrite an existing directory. Copy source only, not the working tree.
 await mkdir(target)
 for (const path of [
   '.gitattributes', '.gitignore', 'AGENTS.md', 'README.md', 'host.mjs',
+  'manifest.json', 'config.json',
   'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'tsconfig.json', 'vite.config.ts',
   'scripts', 'src', 'tests',
 ]) {
   await cp(join(template, path), join(target, path), { recursive: true })
 }
 
-manifest.name = pluginId
-manifest.kem.id = pluginId
+pkg.name = pluginId
+manifest.id = pluginId
 // Settings keys must stay inside the plugin namespace or the Host rejects them.
-if (manifest.kem.configuration) {
-  manifest.kem.configuration = Object.fromEntries(
-    Object.entries(manifest.kem.configuration).map(([key, definition]) => [
-      key.replace(`${templateId}.`, `${pluginId}.`),
-      definition,
-    ]),
-  )
-}
-await writeFile(join(target, 'package.json'), `${JSON.stringify(manifest, null, '\t')}\n`)
+const renamedConfiguration = Object.fromEntries(
+  Object.entries(configuration).map(([key, definition]) => [
+    key.replace(`${templateId}.`, `${pluginId}.`),
+    definition,
+  ]),
+)
+await writeFile(join(target, 'package.json'), `${JSON.stringify(pkg, null, '\t')}\n`)
+await writeFile(join(target, 'manifest.json'), `${JSON.stringify(manifest, null, '\t')}\n`)
+await writeFile(join(target, 'config.json'), `${JSON.stringify(renamedConfiguration, null, '\t')}\n`)
 
 const readme = join(target, 'README.md')
 await writeFile(
