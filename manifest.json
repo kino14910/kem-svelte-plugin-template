@@ -1,0 +1,14 @@
+{
+	"id": "example-counter",
+	"apiVersion": 1,
+	"host": "./host.mjs",
+	"title": "计数器",
+	"description": "演示导航页、底栏、托盘、浮窗、设置与共享状态的 KEM 客户端插件",
+	"category": "development",
+	"tags": ["counter", "svelte", "demo", "example"],
+	"client": {
+		"root": "./dist",
+		"entry": "./client.js",
+		"label": "计数器"
+	}
+}

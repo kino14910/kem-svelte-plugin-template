@@ -7,32 +7,13 @@
 	"packageManager": "pnpm@12.21.0+sha512.66fd8278ee28935ce951792d34367ff3af5c432a2756445823029533835b8da529bbe0be5130afd56ed0713fb8789e47bad82d93bd5ae2fe54b15562d6276ef0",
 	"files": [
 		"dist/",
-		"host.mjs"
+		"host.mjs",
+		"manifest.json",
+		"config.json"
 	],
 	"kem": {
-		"id": "example-counter",
-		"apiVersion": 1,
-		"title": "计数器",
-		"description": "演示导航页、底栏、托盘、浮窗、设置与共享状态的 KEM 客户端插件",
-		"category": "development",
-		"tags": ["counter", "svelte", "demo", "example"],
-		"client": {
-			"root": "./dist",
-			"entry": "./client.js",
-			"label": "计数器"
-		},
-		"host": "./host.mjs",
-		"configuration": {
-			"example-counter.step": {
-				"type": "number",
-				"default": 1,
-				"minimum": 1,
-				"maximum": 10,
-				"step": 1,
-				"title": "步长",
-				"description": "「加」和「减」每次变化的数量"
-			}
-		}
+		"manifest": "./manifest.json",
+		"configuration": "./config.json"
 	},
 	"scripts": {
 		"dev": "vite build --watch",

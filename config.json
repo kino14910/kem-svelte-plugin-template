@@ -1,0 +1,11 @@
+{
+	"example-counter.step": {
+		"type": "number",
+		"default": 1,
+		"minimum": 1,
+		"maximum": 10,
+		"step": 1,
+		"title": "步长",
+		"description": "「加」和「减」每次变化的数量"
+	}
+}
