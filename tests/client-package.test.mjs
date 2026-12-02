@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readdir, readFile } from 'node:fs/promises'
 import { parseSync } from 'vite'
-import manifest from '../package.json' with { type: 'json' }
+import pkg from '../package.json' with { type: 'json' }
+import manifest from '../manifest.json' with { type: 'json' }
+import configuration from '../config.json' with { type: 'json' }
 
 const sharedModules = new Set([
   'svelte',
@@ -11,8 +13,8 @@ const sharedModules = new Set([
   'svelte/store',
   'svelte/reactivity',
 ])
-const root = new URL(`../${manifest.kem.client.root}/`, import.meta.url)
-const entry = new URL(manifest.kem.client.entry, root)
+const root = new URL(`../${manifest.client.root}/`, import.meta.url)
+const entry = new URL(manifest.client.entry, root)
 
 async function listClientFiles(dir) {
   const files = []
@@ -32,26 +34,26 @@ test('declares a valid market category and searchable tags', () => {
     'media', 'productivity', 'development', 'system', 'network',
     'customization', 'integration', 'game', 'other',
   ])
-  assert.ok(categories.has(manifest.kem.category), `Invalid category: ${manifest.kem.category}`)
-  assert.ok(Array.isArray(manifest.kem.tags) && manifest.kem.tags.length > 0)
-  assert.ok(manifest.kem.tags.length <= 20)
-  for (const tag of manifest.kem.tags) {
+  assert.ok(categories.has(manifest.category), `Invalid category: ${manifest.category}`)
+  assert.ok(Array.isArray(manifest.tags) && manifest.tags.length > 0)
+  assert.ok(manifest.tags.length <= 20)
+  for (const tag of manifest.tags) {
     assert.ok(tag.length <= 32, `Tag too long: ${tag}`)
     assert.match(tag, /^[a-z0-9]+(?:-[a-z0-9]+)*$/, `Invalid tag: ${tag}`)
   }
 })
 
 test('declares a native ESM client package with namespaced settings', async () => {
-  assert.equal(manifest.type, 'module')
-  assert.equal(manifest.kem.apiVersion, 1)
-  assert.equal(manifest.kem.client.root, './dist')
-  assert.equal(manifest.kem.client.entry, './client.js')
-  assert.equal(manifest.kem.host, './host.mjs')
-  assert.deepEqual(manifest.files, ['dist/', 'host.mjs'])
-  assert.match(manifest.kem.id, /^[a-z][a-z0-9-]{0,63}$/)
+  assert.equal(pkg.type, 'module')
+  assert.equal(manifest.apiVersion, 1)
+  assert.equal(manifest.client.root, './dist')
+  assert.equal(manifest.client.entry, './client.js')
+  assert.equal(manifest.host, './host.mjs')
+  assert.deepEqual(pkg.files, ['dist/', 'host.mjs', 'manifest.json', 'config.json'])
+  assert.match(manifest.id, /^[a-z][a-z0-9-]{0,63}$/)
 
-  for (const [key, definition] of Object.entries(manifest.kem.configuration ?? {})) {
-    assert.ok(key.startsWith(`${manifest.kem.id}.`), `Setting ${key} is outside the plugin namespace`)
+  for (const [key, definition] of Object.entries(configuration)) {
+    assert.ok(key.startsWith(`${manifest.id}.`), `Setting ${key} is outside the plugin namespace`)
     assert.ok(['string', 'number', 'boolean'].includes(definition.type))
   }
 
@@ -161,11 +163,11 @@ test('registers the nav page, footer, service and desktop scope on one fiber', a
   await plugin.apply(ctx)
 
   assert.deepEqual(Object.keys(nav).sort(), ['icon', 'id', 'label', 'view'])
-  assert.equal(nav.id, manifest.kem.id)
-  assert.equal(nav.label, manifest.kem.client.label)
+  assert.equal(nav.id, manifest.id)
+  assert.equal(nav.label, manifest.client.label)
   assert.equal(typeof nav.icon, 'function')
   assert.equal(typeof nav.view, 'function')
-  assert.deepEqual({ name: surface.name, id: surface.id }, { name: 'footer', id: manifest.kem.id })
+  assert.deepEqual({ name: surface.name, id: surface.id }, { name: 'footer', id: manifest.id })
   assert.equal(typeof surface.component, 'function')
   assert.equal(provided.name, 'exampleCounter')
   assert.equal(provided.value.apiVersion, 1)
@@ -175,7 +177,7 @@ test('registers the nav page, footer, service and desktop scope on one fiber', a
   )
   const captions = () =>
     events.filter(([type]) => type === 'caption').map(([, key, text]) => [key, text])
-  assert.deepEqual(captions(), [[scope, `${manifest.kem.client.label} · 0`]])
+  assert.deepEqual(captions(), [[scope, `${manifest.client.label} · 0`]])
 
   const counts = []
   const stop = provided.value.subscribe((value) => counts.push(value))
@@ -188,9 +190,9 @@ test('registers the nav page, footer, service and desktop scope on one fiber', a
   assert.equal(provided.value.get(), 0)
   // Captions follow the shared store and ignore actions from other scopes.
   assert.deepEqual(captions(), [
-    [scope, `${manifest.kem.client.label} · 0`],
-    [scope, `${manifest.kem.client.label} · 1`],
-    [scope, `${manifest.kem.client.label} · 0`],
+    [scope, `${manifest.client.label} · 0`],
+    [scope, `${manifest.client.label} · 1`],
+    [scope, `${manifest.client.label} · 0`],
   ])
 
   await unload()
@@ -207,18 +209,18 @@ test('registers the nav page, footer, service and desktop scope on one fiber', a
 
 test('reads effective settings from the snapshot and persists declared keys', async (t) => {
   const { readSetting, writeSetting } = await import('../src/sdk/settings.ts')
-  const key = `${manifest.kem.id}.step`
+  const key = `${manifest.id}.step`
   const snapshot = (settings) => ({
     bootId: 'boot-a',
     revision: 3,
-    plugins: [{ id: manifest.kem.id, settings }],
+    plugins: [{ id: manifest.id, settings }],
   })
 
-  assert.equal(readSetting(snapshot({ [key]: 5 }), manifest.kem.id, key, 1), 5)
-  assert.equal(readSetting(snapshot({ [key]: 'five' }), manifest.kem.id, key, 1), 1)
-  assert.equal(readSetting(snapshot(undefined), manifest.kem.id, key, 1), 1)
+  assert.equal(readSetting(snapshot({ [key]: 5 }), manifest.id, key, 1), 5)
+  assert.equal(readSetting(snapshot({ [key]: 'five' }), manifest.id, key, 1), 1)
+  assert.equal(readSetting(snapshot(undefined), manifest.id, key, 1), 1)
   assert.equal(readSetting(snapshot({ [key]: 5 }), 'other-plugin', key, 1), 1)
-  assert.equal(readSetting(null, manifest.kem.id, key, 1), 1)
+  assert.equal(readSetting(null, manifest.id, key, 1), 1)
 
   const writes = []
   const originalWindow = globalThis.window
